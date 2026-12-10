@@ -6,7 +6,7 @@ import rateLimit from 'express-rate-limit';
  */
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 15, // 15 tentatives max par IP par fenêtre
+  max: 10, // 10 tentatives max par IP par fenêtre
   standardHeaders: true,
   legacyHeaders: false,
   message: {

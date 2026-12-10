@@ -4,6 +4,7 @@ import { User } from '../models/User.js';
 import { Product } from '../models/Product.js';
 import { ROLES, normalizeRole, isSellerRole, isAdminRole } from '../utils/roleUtils.js';
 import { securityLog } from '../utils/securityLogger.js';
+import { AUTH_COOKIE_NAME } from './csrfAndCookieMiddleware.js';
 
 /**
  * Middleware de protection des routes nécessitant une authentification JWT.
@@ -14,7 +15,9 @@ export const protect = async (req, res, next) => {
     let token;
     const clientIp = req.ip || req.connection.remoteAddress;
 
-    if (
+    if (req.cookies && req.cookies[AUTH_COOKIE_NAME]) {
+      token = req.cookies[AUTH_COOKIE_NAME];
+    } else if (
       req.headers.authorization &&
       req.headers.authorization.startsWith('Bearer')
     ) {

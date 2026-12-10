@@ -61,13 +61,15 @@ export const forgotPassword = async (req, res, next) => {
         ip: clientIp,
       });
 
-      // Affichage visible dans la console du serveur pour faciliter les tests locaux
-      console.log('\n======================================================');
-      console.log('[SÉCURITÉ VICKY-SHOP] LIEN DE RÉINITIALISATION GÉNÉRÉ :');
-      console.log(`Compte : ${user.email}`);
-      console.log(`Lien   : ${resetUrl}`);
-      console.log('Validité : 15 minutes');
-      console.log('======================================================\n');
+      // Affichage en développement uniquement (jamais de jeton en clair dans les logs de production)
+      if (!config.isProduction) {
+        console.log('\n======================================================');
+        console.log('[DEV] LIEN DE RÉINITIALISATION GÉNÉRÉ :');
+        console.log(`Compte : ${user.email}`);
+        console.log(`Lien   : ${resetUrl}`);
+        console.log('Validité : 15 minutes');
+        console.log('======================================================\n');
+      }
     }
 
     // Réponse générique constante pour empêcher toute fuite d'information / énumération

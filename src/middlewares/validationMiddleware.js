@@ -116,3 +116,51 @@ export const sanitizeSearchParams = (req, res, next) => {
   }
   next();
 };
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/**
+ * Vérifie qu'un mot de passe respecte la politique de robustesse (min 8 car., lettre + chiffre).
+ */
+export const isStrongPassword = (password) => {
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) return false;
+  return /[a-zA-Z]/.test(password) && /\d/.test(password);
+};
+
+/**
+ * Valide strictement les champs d'inscription côté serveur.
+ */
+export const validateRegisterPayload = (req, res, next) => {
+  const { name, email, phone, password } = req.body;
+  const errors = [];
+
+  if (!name || typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
+    errors.push('Le nom complet doit comporter entre 2 et 100 caractères.');
+  }
+  if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
+    errors.push('Veuillez fournir une adresse email valide.');
+  }
+  const pureDigits = typeof phone === 'string' ? phone.replace(/\D/g, '') : '';
+  if (!phone || typeof phone !== 'string' || pureDigits.length < 8 || pureDigits.length > 16) {
+    errors.push('Un numéro de téléphone valide est obligatoire.');
+  }
+  if (!isStrongPassword(password)) {
+    errors.push('Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre.');
+  }
+
+  if (errors.length > 0) {
+    return res.status(400).json({ status: 'error', message: errors[0], errors });
+  }
+  next();
+};
+
+/**
+ * Valide les champs de connexion côté serveur.
+ */
+export const validateLoginPayload = (req, res, next) => {
+  const { email, password } = req.body;
+  if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim()) || !password || typeof password !== 'string') {
+    return res.status(400).json({ status: 'error', message: 'Veuillez fournir une adresse email valide et votre mot de passe.' });
+  }
+  next();
+};

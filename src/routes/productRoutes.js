@@ -10,6 +10,7 @@ import {
 } from '../controllers/productController.js';
 import { getProductSharePreview } from '../controllers/sharePreviewController.js';
 import { protect, requireSeller, checkProductOwnership } from '../middlewares/authMiddleware.js';
+import { validateProductPayload } from '../middlewares/validationMiddleware.js';
 
 const router = express.Router();
 
@@ -21,9 +22,9 @@ router.get('/share/:identifier', getProductSharePreview);
 router.get('/:id/similar', getSimilarProducts);
 router.get('/:id', getProductById);
 
-// Routes sécurisées Vendeurs / Admins avec vérification de propriété
-router.post('/', protect, requireSeller, createProduct);
-router.put('/:id', protect, requireSeller, checkProductOwnership, updateProduct);
+// Routes sécurisées Vendeurs / Admins avec vérification de propriété et validation serveur
+router.post('/', protect, requireSeller, validateProductPayload, createProduct);
+router.put('/:id', protect, requireSeller, checkProductOwnership, validateProductPayload, updateProduct);
 router.delete('/:id', protect, requireSeller, checkProductOwnership, deleteProduct);
 
 export default router;

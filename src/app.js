@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -6,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { config } from './config/environment.js';
 import { sanitizeNoSql } from './middlewares/noSqlSanitizeMiddleware.js';
+import { attachCookies, verifyCsrfProtection } from './middlewares/csrfAndCookieMiddleware.js';
 
 import productRoutes from './routes/productRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
@@ -23,20 +25,43 @@ const rootDir = path.resolve(__dirname, '../../');
 
 const app = express();
 
-// 1. Sécurité des en-têtes HTTP avec Helmet (Durcissement Production & CSP)
+// Protection globale Mongoose contre les filtres d'injection non assainis
+mongoose.set('sanitizeFilter', true);
+
+// Confiance dans le reverse-proxy (Render, Vercel, Nginx) pour la détection HTTPS et IP réelle
+app.set('trust proxy', 1);
+
+// 0. Forcer le HTTPS partout en production
+if (config.isProduction) {
+  app.use((req, res, next) => {
+    const proto = req.headers['x-forwarded-proto'];
+    if (!req.secure && proto !== 'https') {
+      return res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+    }
+    next();
+  });
+}
+
+// 1. Sécurité des en-têtes HTTP avec Helmet (Durcissement Production, CSP & HSTS)
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net'],
+        scriptSrc: ["'self'", 'https://cdnjs.cloudflare.com', 'https://cdn.jsdelivr.net'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://cdnjs.cloudflare.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'https://cdnjs.cloudflare.com'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com', 'https://images.unsplash.com'],
-        connectSrc: ["'self'", 'ws:', 'wss:', 'http://localhost:5000', 'https://*.cloudinary.com'],
+        connectSrc: ["'self'", 'ws:', 'wss:', 'https://*.cloudinary.com', ...(config.isProduction ? [] : ['http://localhost:5000', 'http://localhost:5173'])],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
         frameAncestors: ["'none'"], // Protection anti-Clickjacking
+        ...(config.isProduction ? { upgradeInsecureRequests: [] } : {}),
       },
     },
+    hsts: config.isProduction
+      ? { maxAge: 31536000, includeSubDomains: true, preload: true }
+      : false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     frameguard: { action: 'deny' },
     noSniff: true,
@@ -55,7 +80,7 @@ const corsOptions = {
     const normalizedOrigin = origin.replace(/\/+$/, '');
 
     const isAllowed =
-      config.cors.allowedOrigins.includes('*') ||
+      (!config.isProduction && config.cors.allowedOrigins.includes('*')) ||
       config.cors.allowedOrigins.includes(origin) ||
       config.cors.allowedOrigins.includes(normalizedOrigin);
 
@@ -63,28 +88,28 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    const isLocalOrNetworkIP = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(origin);
-    if (isLocalOrNetworkIP) {
-      return callback(null, true);
-    }
-
-    if (config.cors.allowedOrigins.length === 0) {
-      return callback(null, true);
+    if (!config.isProduction) {
+      const isLocalOrNetworkIP = /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(origin);
+      if (isLocalOrNetworkIP || config.cors.allowedOrigins.length === 0) {
+        return callback(null, true);
+      }
     }
 
     return callback(null, false);
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'Accept', 'Origin'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-CSRF-Token', 'Accept', 'Origin'],
 };
 
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// 3. Analyseurs de corps de requête avec limites strictes (Anti-DoS)
+// 3. Analyseurs de corps de requête et cookies sécurisés avec limites strictes (Anti-DoS)
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+app.use(attachCookies);
+app.use(verifyCsrfProtection);
 
 // 4. Protection Globale Anti-Injection NoSQL (Suppression des clés $ et .)
 app.use(sanitizeNoSql);

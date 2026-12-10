@@ -183,16 +183,10 @@ export const getOrderByNumber = async (req, res, next) => {
       orderStatus: order.orderStatus,
       paymentMethod: order.paymentMethod,
       paymentStatus: order.paymentStatus,
-      city: order.city,
-      total: order.total,
-      subtotal: order.subtotal,
-      shippingCost: order.shippingCost,
-      statusHistory: order.statusHistory || [],
       createdAt: order.createdAt,
       itemsCount: order.items.length,
       items: order.items.map((i) => ({
-        title: i.title, quantity: i.quantity, price: i.price, status: i.status,
-        sellerName: i.sellerName, size: i.size, color: i.color, image: i.image,
+        title: i.title, quantity: i.quantity, status: i.status, image: i.image,
       })),
     };
 
@@ -202,8 +196,11 @@ export const getOrderByNumber = async (req, res, next) => {
 
 export const getMyOrders = async (req, res, next) => {
   try {
-    const query = { $or: [{ customerId: req.user._id }, { customerEmail: req.user.email.toLowerCase() }, { customerPhone: req.user.phone }] };
-    const orders = await Order.find(query).sort({ createdAt: -1 });
+    const orFilters = [{ customerId: req.user._id }];
+    if (req.user.isEmailVerified && req.user.email) {
+      orFilters.push({ customerEmail: req.user.email.toLowerCase() });
+    }
+    const orders = await Order.find({ $or: orFilters }).sort({ createdAt: -1 });
     res.status(200).json({ status: 'success', results: orders.length, data: { orders } });
   } catch (error) { next(error); }
 };

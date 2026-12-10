@@ -4,12 +4,11 @@ import { config } from '../config/environment.js';
 import { ROLES, normalizeRole, isSellerRole, isAdminRole } from '../utils/roleUtils.js';
 import { securityLog } from '../utils/securityLogger.js';
 import { notifyAdmins } from '../config/socket.js';
+import { sanitizeText } from '../utils/xssSanitizer.js';
+import { setAuthCookies, clearAuthCookies } from '../middlewares/csrfAndCookieMiddleware.js';
+import { isStrongPassword } from '../middlewares/validationMiddleware.js';
 
-const generateToken = (id) => {
-  return jwt.sign({ id }, config.jwt.secret, {
-    expiresIn: config.jwt.expiresIn,
-  });
-};
+const generateToken = (id) => jwt.sign({ id }, config.jwt.secret, { expiresIn: config.jwt.expiresIn });
 
 const formatUserResponse = (user) => ({
   id: user._id,
@@ -58,34 +57,35 @@ export const register = async (req, res, next) => {
     }
 
     const isSeller = isSellerRole(requestedRole);
+    const cleanName = sanitizeText(name);
+    const cleanAddress = address ? sanitizeText(address) : '';
+    const cleanCity = city ? sanitizeText(city) : 'Abidjan';
     const newUser = await User.create({
-      name: name.trim(),
+      name: cleanName,
       email: email.toLowerCase().trim(),
       phone: phone.trim(),
       password,
-      address: address ? address.trim() : '',
-      city: city ? city.trim() : 'Abidjan',
+      address: cleanAddress,
+      city: cleanCity,
       role: requestedRole,
-      shopName: isSeller ? (shopName?.trim() || `${name.trim()} Boutique`) : '',
-      shopDescription: isSeller && shopDescription ? shopDescription.trim() : '',
+      shopName: isSeller ? (shopName ? sanitizeText(shopName) : `${cleanName} Boutique`) : '',
+      shopDescription: isSeller && shopDescription ? sanitizeText(shopDescription) : '',
       shopPhone: isSeller ? (shopPhone?.trim() || phone.trim()) : '',
-      shopAddress: isSeller ? (shopAddress?.trim() || (address ? address.trim() : '')) : '',
+      shopAddress: isSeller ? (shopAddress ? sanitizeText(shopAddress) : cleanAddress) : '',
       isSellerActive: true,
     });
 
     const token = generateToken(newUser._id);
+    const csrfToken = setAuthCookies(res, token);
     securityLog.authSuccess({ userId: newUser._id, email: newUser.email, role: newUser.role, ip: clientIp });
 
-    try {
-      notifyAdmins('user:registered', formatUserResponse(newUser));
-    } catch {
-      // Ignorer les erreurs d'émission socket sans bloquer l'enregistrement
-    }
+    try { notifyAdmins('user:registered', formatUserResponse(newUser)); } catch {}
 
     res.status(201).json({
       status: 'success',
       message: isSeller ? 'Compte vendeur créé avec succès !' : 'Compte client créé avec succès !',
       token,
+      csrfToken,
       data: { user: formatUserResponse(newUser) },
     });
   } catch (error) { next(error); }
@@ -115,7 +115,7 @@ export const registerAdmin = async (req, res, next) => {
     }
 
     const newAdmin = await User.create({
-      name: name.trim(),
+      name: sanitizeText(name),
       email: email.toLowerCase().trim(),
       phone: phone ? phone.trim() : '',
       password,
@@ -123,18 +123,16 @@ export const registerAdmin = async (req, res, next) => {
     });
 
     const token = generateToken(newAdmin._id);
+    const csrfToken = setAuthCookies(res, token);
     securityLog.adminAction({ action: 'CREATION_COMPTE_ADMIN', targetResource: 'User', userId: newAdmin._id, ip: clientIp });
 
-    try {
-      notifyAdmins('user:registered', formatUserResponse(newAdmin));
-    } catch {
-      // Ignorer sans interrompre
-    }
+    try { notifyAdmins('user:registered', formatUserResponse(newAdmin)); } catch {}
 
     res.status(201).json({
       status: 'success',
       message: 'Compte administrateur sécurisé créé avec succès.',
       token,
+      csrfToken,
       data: { user: formatUserResponse(newAdmin) },
     });
   } catch (error) { next(error); }
@@ -208,15 +206,22 @@ export const login = async (req, res, next) => {
     await user.save({ validateBeforeSave: false });
 
     const token = generateToken(user._id);
+    const csrfToken = setAuthCookies(res, token);
     securityLog.authSuccess({ userId: user._id, email: user.email, role: user.role, ip: clientIp });
 
     res.status(200).json({
       status: 'success',
       message: 'Connexion réussie.',
       token,
+      csrfToken,
       data: { user: formatUserResponse(user) },
     });
   } catch (error) { next(error); }
+};
+
+export const logout = (req, res) => {
+  clearAuthCookies(res);
+  res.status(200).json({ status: 'success', message: 'Déconnexion réussie.' });
 };
 
 export const getMe = async (req, res, next) => {
@@ -234,21 +239,21 @@ export const updateProfile = async (req, res, next) => {
     if (!user) return res.status(404).json({ status: 'error', message: 'Utilisateur introuvable.' });
 
     // Whitelisting strict : AUCUNE modification de rôle n'est permise via updateProfile
-    if (name && typeof name === 'string') user.name = name.trim();
+    if (name && typeof name === 'string') user.name = sanitizeText(name);
     if (phone && typeof phone === 'string') {
       if (phone.replace(/\D/g, '').length < 10) {
         return res.status(400).json({ status: 'error', message: 'Le numéro de téléphone doit comporter au moins 10 chiffres.' });
       }
       user.phone = phone.trim();
     }
-    if (address !== undefined && typeof address === 'string') user.address = address.trim();
-    if (city !== undefined && typeof city === 'string') user.city = city.trim();
+    if (address !== undefined && typeof address === 'string') user.address = sanitizeText(address);
+    if (city !== undefined && typeof city === 'string') user.city = sanitizeText(city);
 
     if (isSellerRole(user.role)) {
-      if (shopName !== undefined && typeof shopName === 'string') user.shopName = shopName.trim();
-      if (shopDescription !== undefined && typeof shopDescription === 'string') user.shopDescription = shopDescription.trim();
+      if (shopName !== undefined && typeof shopName === 'string') user.shopName = sanitizeText(shopName);
+      if (shopDescription !== undefined && typeof shopDescription === 'string') user.shopDescription = sanitizeText(shopDescription);
       if (shopPhone !== undefined && typeof shopPhone === 'string') user.shopPhone = shopPhone.trim();
-      if (shopAddress !== undefined && typeof shopAddress === 'string') user.shopAddress = shopAddress.trim();
+      if (shopAddress !== undefined && typeof shopAddress === 'string') user.shopAddress = sanitizeText(shopAddress);
     }
 
     await user.save();
@@ -268,10 +273,10 @@ export const upgradeUserToSeller = async (req, res, next) => {
 
     const previousRole = user.role;
     user.role = ROLES.VENDEUR;
-    user.shopName = shopName && typeof shopName === 'string' ? shopName.trim() : `${user.name} Boutique`;
+    user.shopName = shopName && typeof shopName === 'string' ? sanitizeText(shopName) : `${user.name} Boutique`;
     user.shopPhone = shopPhone && typeof shopPhone === 'string' ? shopPhone.trim() : user.phone;
-    user.shopAddress = shopAddress && typeof shopAddress === 'string' ? shopAddress.trim() : (user.address || '');
-    if (shopDescription && typeof shopDescription === 'string') user.shopDescription = shopDescription.trim();
+    user.shopAddress = shopAddress && typeof shopAddress === 'string' ? sanitizeText(shopAddress) : (user.address || '');
+    if (shopDescription && typeof shopDescription === 'string') user.shopDescription = sanitizeText(shopDescription);
     user.isSellerActive = true;
 
     await user.save();
@@ -291,8 +296,8 @@ export const updatePassword = async (req, res, next) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ status: 'error', message: 'Veuillez renseigner votre mot de passe actuel et le nouveau mot de passe.' });
     }
-    if (newPassword.length < 8) {
-      return res.status(400).json({ status: 'error', message: 'Le nouveau mot de passe doit comporter au moins 8 caractères.' });
+    if (!isStrongPassword(newPassword)) {
+      return res.status(400).json({ status: 'error', message: 'Le nouveau mot de passe doit comporter au moins 8 caractères, dont une lettre et un chiffre.' });
     }
 
     const user = await User.findById(req.user.id).select('+password');
@@ -304,12 +309,14 @@ export const updatePassword = async (req, res, next) => {
     await user.save();
 
     const token = generateToken(user._id);
+    const csrfToken = setAuthCookies(res, token);
     securityLog.adminAction({ action: 'MODIFICATION_MOT_DE_PASSE', targetResource: 'User', userId: user._id, ip: req.ip });
 
     res.status(200).json({
       status: 'success',
       message: 'Mot de passe mis à jour avec succès.',
       token,
+      csrfToken,
       data: { user: formatUserResponse(user) },
     });
   } catch (error) { next(error); }

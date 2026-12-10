@@ -55,11 +55,11 @@ const optionalAuth = async (req, res, next) => {
 // Route pour envoyer un message à Vicky IA
 router.post('/chat', chatLimiter, optionalAuth, handleChatMessage);
 
-// Route pour récupérer l'historique d'une session
-router.get('/history/:sessionId', getChatHistory);
+// Route pour récupérer l'historique d'une session (vérification d'appartenance si liée à un compte)
+router.get('/history/:sessionId', optionalAuth, getChatHistory);
 
 // Route pour réinitialiser la session
-router.delete('/session/:sessionId', resetChatSession);
+router.delete('/session/:sessionId', optionalAuth, resetChatSession);
 
 // Route pour obtenir les suggestions prédéfinies
 router.get('/suggestions', getSuggestions);

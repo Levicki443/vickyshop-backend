@@ -7,24 +7,28 @@ import { User } from '../models/User.js';
  * même lorsque l'onglet ou le navigateur est en arrière-plan.
  */
 
-// Configuration des clés VAPID (Depuis l'environnement ou clés générées de secours)
-const defaultVapidKeys = {
-  publicKey: process.env.VAPID_PUBLIC_KEY || 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U',
-  privateKey: process.env.VAPID_PRIVATE_KEY || 'UUxI4SSsTjWKGbyL9b-s2P9y1r6kPqFwB-H4v9Z_3X8',
-  subject: process.env.VAPID_EMAIL ? `mailto:${process.env.VAPID_EMAIL}` : 'mailto:support@vickyshop.ci',
+// Configuration stricte des clés VAPID depuis les variables d'environnement uniquement (aucun secret en dur)
+const vapidConfig = {
+  publicKey: (process.env.VAPID_PUBLIC_KEY || '').trim(),
+  privateKey: (process.env.VAPID_PRIVATE_KEY || '').trim(),
+  subject: process.env.VAPID_EMAIL ? `mailto:${process.env.VAPID_EMAIL.trim()}` : 'mailto:support@vickyshop.ci',
 };
 
 let isVapidConfigured = false;
 
-try {
-  webpush.setVapidDetails(
-    defaultVapidKeys.subject,
-    defaultVapidKeys.publicKey,
-    defaultVapidKeys.privateKey
-  );
-  isVapidConfigured = true;
-} catch (err) {
-  console.warn('[WebPush] Avertissement configuration VAPID :', err.message);
+if (vapidConfig.publicKey && vapidConfig.privateKey) {
+  try {
+    webpush.setVapidDetails(
+      vapidConfig.subject,
+      vapidConfig.publicKey,
+      vapidConfig.privateKey
+    );
+    isVapidConfigured = true;
+  } catch (err) {
+    console.warn('[WebPush] Avertissement configuration VAPID :', err.message);
+  }
+} else if (process.env.NODE_ENV === 'production') {
+  console.warn('[WebPush] Clés VAPID non configurées dans .env : notifications Push désactivées.');
 }
 
 /**
@@ -32,7 +36,7 @@ try {
  * @returns {string}
  */
 export const getVapidPublicKey = () => {
-  return defaultVapidKeys.publicKey;
+  return vapidConfig.publicKey;
 };
 
 /**

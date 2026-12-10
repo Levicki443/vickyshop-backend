@@ -157,6 +157,9 @@ export const getChatHistory = async (req, res, next) => {
       try {
         const conversation = await ChatConversation.findOne({ sessionId }).lean();
         if (conversation) {
+          if (conversation.userId && (!req.user || conversation.userId.toString() !== req.user._id.toString())) {
+            return res.status(403).json({ status: 'error', message: 'Accès refusé à cette conversation privée.' });
+          }
           return res.status(200).json({
             status: 'success',
             data: {
@@ -192,14 +195,18 @@ export const resetChatSession = async (req, res, next) => {
   try {
     const { sessionId } = req.params;
     if (sessionId) {
-      memorySessionStore.delete(sessionId);
       if (mongoose.connection.readyState === 1) {
         try {
+          const existing = await ChatConversation.findOne({ sessionId }).select('userId').lean();
+          if (existing?.userId && (!req.user || existing.userId.toString() !== req.user._id.toString())) {
+            return res.status(403).json({ status: 'error', message: 'Accès refusé pour réinitialiser cette session.' });
+          }
           await ChatConversation.deleteOne({ sessionId });
         } catch {
           // Silencieux
         }
       }
+      memorySessionStore.delete(sessionId);
     }
 
     res.status(200).json({

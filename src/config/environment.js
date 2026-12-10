@@ -5,13 +5,26 @@ dotenv.config();
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Validation des secrets critiques en environnement de production
+const KNOWN_WEAK_SECRETS = new Set([
+  'dev_jwt_secret_change_me_in_production_key_32_chars',
+  'vicky_shop_ultra_secure_jwt_token_secret_key_2026_abidjan',
+  'vicky_admin_secret_key_2026_abidjan_master',
+]);
+
+// Validation bloquante des secrets critiques en environnement de production
 if (isProduction) {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
-    console.error('CRITIQUE SÉCURITÉ : La variable JWT_SECRET doit comporter au moins 32 caractères en production.');
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || KNOWN_WEAK_SECRETS.has(process.env.JWT_SECRET)) {
+    throw new Error('CRITIQUE SÉCURITÉ : JWT_SECRET absent, trop court (< 32 caractères) ou égal à une valeur par défaut en production.');
   }
-  if (!process.env.ADMIN_SECRET_KEY && !process.env.ADMIN_SECRET && !process.env.AD_PW) {
-    console.warn('AVERTISSEMENT SÉCURITÉ : Aucune clé secrète d\'administration personnalisée n\'est configurée.');
+  const adminKey = (
+    process.env.AD_PW ||
+    process.env.ADMIN_REGISTRATION_SECRET ||
+    process.env.ADMIN_SECRET_KEY ||
+    process.env.ADMIN_SECRET ||
+    ''
+  ).trim();
+  if (!adminKey || adminKey.length < 16 || KNOWN_WEAK_SECRETS.has(adminKey)) {
+    console.warn('AVERTISSEMENT SÉCURITÉ : Clé secrète administrateur absente ou faible en production. Inscription admin désactivée.');
   }
 }
 

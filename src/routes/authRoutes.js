@@ -3,6 +3,7 @@ import {
   register,
   registerAdmin,
   login,
+  logout,
   getMe,
   updateProfile,
   updatePassword,
@@ -10,6 +11,8 @@ import {
 } from '../controllers/authController.js';
 import { forgotPassword, verifyResetToken, resetPassword } from '../controllers/passwordResetController.js';
 import { protect } from '../middlewares/authMiddleware.js';
+import { issueCsrfToken } from '../middlewares/csrfAndCookieMiddleware.js';
+import { validateRegisterPayload, validateLoginPayload } from '../middlewares/validationMiddleware.js';
 import {
   authLimiter,
   adminRegisterLimiter,
@@ -18,10 +21,14 @@ import {
 
 const router = Router();
 
-// Routes publiques d'authentification protégées par des limiteurs de débit
-router.post('/register', authLimiter, register);
+// Jeton CSRF pour les formulaires et appels navigateurs
+router.get('/csrf-token', issueCsrfToken);
+
+// Routes publiques d'authentification protégées par des limiteurs de débit et validation stricte
+router.post('/register', authLimiter, validateRegisterPayload, register);
 router.post('/register-admin', adminRegisterLimiter, registerAdmin);
-router.post('/login', authLimiter, login);
+router.post('/login', authLimiter, validateLoginPayload, login);
+router.post('/logout', logout);
 
 // Routes de réinitialisation sécurisée de mot de passe
 router.post('/forgot-password', passwordResetLimiter, forgotPassword);
