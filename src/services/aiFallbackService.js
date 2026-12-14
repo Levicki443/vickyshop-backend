@@ -5,6 +5,8 @@
  * Strictement <= 325 lignes.
  */
 
+import { getPlatformIntentResponse } from './aiPlatformResponses.js';
+
 export const getFallbackResponse = (userMessage, dynamicContext = null, userRole = 'client') => {
   const clean = (userMessage || '').trim();
   const lower = clean.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -169,14 +171,31 @@ export const getFallbackResponse = (userMessage, dynamicContext = null, userRole
       '[ACTION:AUTH_MODAL]';
   }
 
-  // 13. Salutation & Accueil général
-  return 'Bonjour ! Je suis Vicky IA, votre conseillère officielle Vicky-Shop.\n\n' +
-    'Je suis à votre entière disposition 24h/24 pour vous guider :\n' +
-    '• Trouver des articles tendance selon vos goûts et votre budget en FCFA\n' +
-    '• Vous guider pour passer commande avec paiement en espèces à la livraison\n' +
-    '• Suivre vos commandes existantes en temps réel\n' +
-    '• Vous accompagner pour vendre sur votre espace vendeur\n\n' +
-    'Comment puis-je vous aider aujourd\'hui ?';
+  // 13. Intentions complémentaires de la plateforme (merci, mot de passe, promos, contact, panier, sécurité, catégories, comparaison)
+  const platformReply = getPlatformIntentResponse(intentType, lower, products);
+  if (platformReply) {
+    return platformReply;
+  }
+
+  // 14. Salutation simple explicite
+  if (intentType === 'GREETING' || /^(bonjour|bonsoir|salut|coucou|hello|hi)\b/.test(lower)) {
+    return 'Bonjour ! Je suis Vicky IA, votre conseillère officielle Vicky-Shop.\n\n' +
+      'Je suis à votre entière disposition 24h/24 pour vous guider :\n' +
+      '• Trouver des articles tendance selon vos goûts et votre budget en FCFA\n' +
+      '• Vous guider pour passer commande avec paiement en espèces à la livraison\n' +
+      '• Suivre vos commandes existantes en temps réel\n' +
+      '• Vous accompagner pour vendre sur votre espace vendeur\n\n' +
+      'Comment puis-je vous aider aujourd\'hui ?';
+  }
+
+  // 15. Repli intelligent sur toute autre préoccupation (évite de répéter l'accueil générique)
+  return 'Je suis là pour répondre précisément à votre préoccupation sur **Vicky-Shop**.\n\n' +
+    'Voici ce que je peux traiter pour vous immédiatement :\n' +
+    '• **Produits & Budget** : dites-moi l\'article ou la catégorie recherchée (ex: *« robe à moins de 20 000 FCFA »*)\n' +
+    '• **Commandes & Suivi** : envoyez votre référence (ex: *« CMD-XXXXXX »*) ou demandez comment commander\n' +
+    '• **Livraison, Paiement & Retours** : tarifs (2 000 FCFA / gratuit dès 50 000), cash à la livraison, échanges sous 48h\n' +
+    '• **Compte, Mot de passe, Promos & Espace Vendeur** : posez votre question directement ou contactez notre équipe sur WhatsApp :\n\n' +
+    '[ACTION:WHATSAPP_SUPPORT]';
 };
 
 export default getFallbackResponse;

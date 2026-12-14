@@ -17,9 +17,10 @@ export const ORDER_CODE_REGEX = /\b(CMD-[A-Z0-9]+)\b/i;
 
 // Catégories reconnues du catalogue Vicky-Shop
 export const KNOWN_CATEGORIES = [
-  'robes', 'robe', 'chaussures', 'chaussure', 'sacs', 'sac',
+  'robes', 'robe', 'chaussures', 'chaussure', 'baskets', 'basket', 'sacs', 'sac',
   'chemises', 'chemise', 'pantalons', 'pantalon', 'vestes', 'veste',
-  't-shirts', 't-shirt', 'accessoires', 'montres', 'montre', 'bijoux'
+  't-shirts', 't-shirt', 'accessoires', 'montres', 'montre', 'bijoux',
+  'high-tech', 'electronique', 'telephone', 'ecouteurs', 'casque', 'parfum', 'parfums'
 ];
 
 /**
@@ -154,13 +155,53 @@ export const classifyUserIntent = (rawText = '', previousSubject = null) => {
     return { type: 'PRODUCT_COMPARE', budget, isFollowUp };
   }
 
-  // 12. Création de compte / Connexion
-  if (/\b(creer un compte|inscription|inscrire|connexion|connecter|mot de passe|mon compte|login|signup|register)\b/.test(norm)) {
+  // 12. Mot de passe oublié / Sécurité du compte
+  if (/\b(mot de passe oublie|reinitialis\w*|changer.*mot de passe|recuperer.*compte|compte bloque|verrouille|forgot password|reset password)\b/.test(norm)) {
+    return { type: 'PASSWORD_RESET', budget, isFollowUp };
+  }
+
+  // 13. Création de compte / Connexion / Profil
+  if (/\b(creer un compte|inscription|inscrire|connexion|connecter|mon compte|mon profil|modifier.*profil|login|signup|register)\b/.test(norm)) {
     return { type: 'ACCOUNT_INFO', budget, isFollowUp };
   }
 
-  // 13. Recherche produit (explicite ou par budget ou question de suivi)
-  const hasProductKeywords = /\b(produit|article|robe|chaussure|sac|pantalon|chemise|veste|montre|prix|combien|stock|disponible|modele|catalogue|shoes|dress|pants|shirt|bag)\b/.test(norm);
+  // 14. Codes promo, Vente Flash, Newsletter & Réductions
+  if (/\b(promo|promotion|code promo|reduction|remise|vente flash|flash|solde|bon d['’]achat|newsletter|coupon|discount)\b/.test(norm)) {
+    return { type: 'PROMO_FLASH', budget, isFollowUp };
+  }
+
+  // 15. Contact, Adresse, Horaires & Service Client
+  if (/\b(contact|contacter|telephone|numero|whatsapp|email|mail|adresse|ou etes vous|localisation|horaire|ouvert|ferme|cocody|service client)\b/.test(norm)) {
+    return { type: 'CONTACT_INFO', budget, isFollowUp };
+  }
+
+  // 16. Panier, Favoris & Wishlist
+  if (/\b(panier|favori|favoris|wishlist|liste d['’]envie|vider le panier|retirer du panier|sauvegarder)\b/.test(norm)) {
+    return { type: 'CART_WISHLIST', budget, isFollowUp };
+  }
+
+  // 17. Sécurité, Fiabilité & Données personnelles
+  if (/\b(securite|securise|fiable|confiance|donnees personnelles|confidentialite|protege|sur|vrai site|authentique)\b/.test(norm)) {
+    return { type: 'SECURITY_PRIVACY', budget, isFollowUp };
+  }
+
+  // 18. Catégories disponibles & Contenu de la boutique
+  if (/\b(categorie|categories|que vendez|vous vendez quoi|types? de produits?|rayons?|high-tech|electronique|pret-a-porter)\b/.test(norm)) {
+    return { type: 'CATEGORIES_LIST', budget, isFollowUp };
+  }
+
+  // 19. Remerciements, Clôture & Acquiescement
+  if (/^(merci|thanks|thank you|top|super|parfait|genial|cool|d['’]accord|ok|okay|c['’]est note|entendu|au revoir|bonne journee|bonne soiree|a bientot)\b/.test(norm)) {
+    return { type: 'GRATITUDE', budget, isFollowUp };
+  }
+
+  // 20. Salutations simples
+  if (/^(bonjour|bonsoir|salut|coucou|hello|hi|hey|yo|bjr|bsr)\b/.test(norm)) {
+    return { type: 'GREETING', budget, isFollowUp };
+  }
+
+  // 21. Recherche produit (explicite ou par budget ou question de suivi)
+  const hasProductKeywords = /\b(produit|article|robe|chaussure|basket|sac|pantalon|chemise|veste|montre|bijou|parfum|ecouteur|telephone|casque|prix|combien|stock|disponible|modele|catalogue|shoes|dress|pants|shirt|bag)\b/.test(norm);
   if (hasProductKeywords || budget.maxPrice !== null || budget.minPrice !== null || (isFollowUp && previousSubject)) {
     return { type: 'PRODUCT_SEARCH', budget, isFollowUp };
   }
