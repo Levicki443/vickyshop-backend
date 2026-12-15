@@ -1,5 +1,4 @@
 import express from 'express';
-import mongoose from 'mongoose';
 import helmet from 'helmet';
 import cors from 'cors';
 import morgan from 'morgan';
@@ -24,9 +23,6 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '../../');
 
 const app = express();
-
-// Protection globale Mongoose contre les filtres d'injection non assainis
-mongoose.set('sanitizeFilter', true);
 
 // Confiance dans le reverse-proxy (Render, Vercel, Nginx) pour la détection HTTPS et IP réelle
 app.set('trust proxy', 1);
