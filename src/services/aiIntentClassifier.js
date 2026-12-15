@@ -108,11 +108,12 @@ export const classifyUserIntent = (rawText = '', previousSubject = null) => {
     return { type: 'REVIEW_GUIDE', budget, isFollowUp };
   }
 
-  // 4. Gestion Vendeur & Ajout d'articles
+  // 4. Gestion Vendeur & Ajout d'articles (hors panier/favoris client)
   if (
     (/\b(vendre|vendeur|boutique|djandjou|fournisseur|how to sell|seller)\b/.test(norm) ||
       (/\b(ajouter|creer|publier|mettre en vente|enregistrer)\b/.test(norm) &&
-        /\b(article|produit|robe|chaussure|catalogue|photo)\b/.test(norm)))
+        /\b(article|produit|robe|chaussure|catalogue|photo)\b/.test(norm) &&
+        !/\b(panier|favori|favoris|wishlist)\b/.test(norm)))
   ) {
     return { type: 'SELLER_GUIDE', budget, isFollowUp };
   }

@@ -79,10 +79,13 @@ const corsOptions = {
 
     const normalizedOrigin = origin.replace(/\/+$/, '');
 
+    const isVercelOrigin = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(normalizedOrigin);
+
     const isAllowed =
       (!config.isProduction && config.cors.allowedOrigins.includes('*')) ||
       config.cors.allowedOrigins.includes(origin) ||
-      config.cors.allowedOrigins.includes(normalizedOrigin);
+      config.cors.allowedOrigins.includes(normalizedOrigin) ||
+      isVercelOrigin;
 
     if (isAllowed) {
       return callback(null, true);

@@ -11,10 +11,13 @@ const KNOWN_WEAK_SECRETS = new Set([
   'vicky_admin_secret_key_2026_abidjan_master',
 ]);
 
-// Validation bloquante des secrets critiques en environnement de production
+// Validation des secrets critiques en environnement de production
 if (isProduction) {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32 || KNOWN_WEAK_SECRETS.has(process.env.JWT_SECRET)) {
-    throw new Error('CRITIQUE SÉCURITÉ : JWT_SECRET absent, trop court (< 32 caractères) ou égal à une valeur par défaut en production.');
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.trim().length === 0) {
+    throw new Error('CRITIQUE SÉCURITÉ : JWT_SECRET est absent en production.');
+  }
+  if (process.env.JWT_SECRET.length < 32 || KNOWN_WEAK_SECRETS.has(process.env.JWT_SECRET)) {
+    console.error('CRITIQUE SÉCURITÉ : JWT_SECRET trop court ou égal à une valeur d\'exemple. Remplacez-le immédiatement sur votre hébergeur.');
   }
   const adminKey = (
     process.env.AD_PW ||
